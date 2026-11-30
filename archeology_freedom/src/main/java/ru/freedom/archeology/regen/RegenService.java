@@ -220,7 +220,7 @@ public final class RegenService {
             if (current != null && !current.getType().isAir()) return; // лут ещё не выкопали
         }
         if (brushable.getLootTable() != null) brushable.setLootTable(null);
-        brushable.setItem(plugin.loot().roll());
+        brushable.setItem(plugin.loot().roll(gravel));
         state.update(true, false);
     }
 

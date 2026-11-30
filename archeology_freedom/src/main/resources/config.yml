@@ -33,13 +33,23 @@ loots:
 #  - mob:HUSK:80
 #  - mob:mythicmobs-SkeletonKing:10
 
-# Какой предмет видно в подозрительном блоке, если там лежит моб
+# Что видно в подозрительном блоке, пока его раскапывают (настоящий лут скрыт до конца раскопки).
+# Значения display-item / fallback-item:
+#   block — сам блок: подозрительный песок в песке, подозрительный гравий в гравии
+#   любой предмет в формате loots: BONE, itemsadder-basic:archeology_shard, mythicmobs-geoda
+# fallback-item — если display-item не найден (например, ItemsAdder ещё не загрузился).
+
+# Обычный лут (предметы)
+item-loot:
+  # none — видно настоящий предмет (как было раньше)
+  display-item: none
+  fallback-item: block
+
+# Мобы (mob:...)
 mob-loot:
-  # auto — яйцо призыва этого моба (для мобов MythicMobs — fallback-item),
-  # или любой предмет, например BONE — тогда игрок не знает заранее, что там моб.
-  # Предметы пишутся как в loots: BONE, itemsadder-basic:archeology_shard, mythicmobs-geoda
+  # auto — яйцо призыва ванильного моба (для мобов MythicMobs — fallback-item)
   display-item: auto
-  fallback-item: BONE
+  fallback-item: block
 
 # Перебрасывать лут у НЕраскопанных подозрительных блоков при обновлении.
 # false — нетронутые блоки сохраняют свой предмет (пустые всё равно получат новый лут).

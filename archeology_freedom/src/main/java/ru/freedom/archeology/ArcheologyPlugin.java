@@ -10,7 +10,9 @@ import ru.freedom.archeology.listener.ZoneListener;
 import ru.freedom.archeology.loot.ItemResolver;
 import ru.freedom.archeology.loot.LootTable;
 import ru.freedom.archeology.loot.MobLoot;
-import ru.freedom.archeology.listener.MobLootListener;
+import ru.freedom.archeology.loot.DisplayItem;
+import ru.freedom.archeology.loot.HiddenLoot;
+import ru.freedom.archeology.listener.LootRevealListener;
 import ru.freedom.archeology.listener.BrushRegionListener;
 import ru.freedom.archeology.regen.RegenService;
 import ru.freedom.archeology.zone.ZoneManager;
@@ -32,7 +34,7 @@ public final class ArcheologyPlugin extends JavaPlugin {
         saveDefaultConfig();
         settings = new Settings(getConfig());
         ItemResolver resolver = new ItemResolver(getLogger());
-        loot = new LootTable(resolver, new MobLoot(this, resolver));
+        loot = new LootTable(resolver, new MobLoot(this, resolver), new HiddenLoot(this, resolver));
         loadLoot();
 
         zones = new ZoneManager(this);
@@ -43,7 +45,7 @@ public final class ArcheologyPlugin extends JavaPlugin {
 
         Bukkit.getPluginManager().registerEvents(wand, this);
         Bukkit.getPluginManager().registerEvents(new ZoneListener(this), this);
-        Bukkit.getPluginManager().registerEvents(new MobLootListener(loot.mobs()), this);
+        Bukkit.getPluginManager().registerEvents(new LootRevealListener(loot.mobs(), loot.hidden()), this);
         Bukkit.getPluginManager().registerEvents(new BrushRegionListener(this), this);
 
         ArcheologyCommand command = new ArcheologyCommand(this);
@@ -81,8 +83,10 @@ public final class ArcheologyPlugin extends JavaPlugin {
     }
 
     private void loadLoot() {
-        loot.mobs().configure(getConfig().getString("mob-loot.display-item", "auto"),
-                getConfig().getString("mob-loot.fallback-item", "BONE"));
+        loot.mobs().configure(DisplayItem.parse(getConfig().getString("mob-loot.display-item", "auto"),
+                getConfig().getString("mob-loot.fallback-item", "block"), "mob-loot", DisplayItem.Mode.AUTO, getLogger()));
+        loot.hidden().configure(DisplayItem.parse(getConfig().getString("item-loot.display-item", "none"),
+                getConfig().getString("item-loot.fallback-item", "block"), "item-loot", DisplayItem.Mode.NONE, getLogger()));
         loot.load(getConfig().getList("loots"), getLogger());
     }
 
