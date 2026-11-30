@@ -32,7 +32,13 @@ jobs:
       - name: Версия из pom.xml
         id: version
         run: |
-          VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          VERSION=$(python3 -c "
+          import xml.etree.ElementTree as E
+          r = E.parse('pom.xml').getroot()
+          ns = r.tag[:r.tag.index('}') + 1] if r.tag.startswith('{') else ''
+          print(r.find(ns + 'version').text.strip())")
+          if [ -z "$VERSION" ]; then echo "Не удалось прочитать версию из pom.xml"; exit 1; fi
+          echo "Версия: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
