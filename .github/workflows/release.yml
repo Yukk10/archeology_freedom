@@ -1,0 +1,65 @@
+name: Release
+
+# Каждый пуш в main: если версии из pom.xml ещё нет в релизах — собрать и выпустить релиз v<версия> с jar.
+# Чтобы выпустить новый релиз, достаточно поднять <version> в archeology_freedom/pom.xml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: archeology_freedom
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Версия из pom.xml
+        id: version
+        run: |
+          VERSION=$(python3 -c "
+          import xml.etree.ElementTree as E
+          r = E.parse('pom.xml').getroot()
+          ns = r.tag[:r.tag.index('}') + 1] if r.tag.startswith('{') else ''
+          print(r.find(ns + 'version').text.strip())")
+          if [ -z "$VERSION" ]; then echo "Не удалось прочитать версию из pom.xml"; exit 1; fi
+          echo "Версия: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Релиз v$VERSION уже есть — пропускаю."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Сборка
+        if: steps.version.outputs.exists == 'false'
+        run: mvn -B package
+
+      - name: Релиз
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          gh release create "v${VERSION}" "target/archeology_freedom-${VERSION}.jar" \
+            --target "$GITHUB_SHA" \
+            --title "archeology_freedom ${VERSION}" \
+            --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
