@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: archeology_freedom
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Сборка
+        run: mvn -B package
+
+      - name: Jar как артефакт сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: archeology_freedom-jar
+          path: archeology_freedom/target/archeology_freedom-*.jar
+          if-no-files-found: error
