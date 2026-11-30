@@ -22,11 +22,17 @@ public final class LootTable {
     private final List<Entry> entries = new ArrayList<>();
     private final ItemResolver resolver;
     private final MobLoot mobs;
+    private final HiddenLoot hidden;
     private double total;
 
-    public LootTable(ItemResolver resolver, MobLoot mobs) {
+    public LootTable(ItemResolver resolver, MobLoot mobs, HiddenLoot hidden) {
         this.resolver = resolver;
         this.mobs = mobs;
+        this.hidden = hidden;
+    }
+
+    public HiddenLoot hidden() {
+        return hidden;
     }
 
     public MobLoot mobs() {
@@ -107,7 +113,7 @@ public final class LootTable {
     }
 
     /** Случайный предмет (или предмет-метка моба) либо null (пустой блок). */
-    public ItemStack roll() {
+    public ItemStack roll(boolean gravel) {
         if (entries.isEmpty()) return null;
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         double r = rnd.nextDouble() * Math.max(100.0, total);
@@ -118,7 +124,7 @@ public final class LootTable {
                     int count = e.minAmount() == e.maxAmount()
                             ? e.minAmount()
                             : rnd.nextInt(e.minAmount(), e.maxAmount() + 1);
-                    return mobs.marker(e.mob(), e.id(), count);
+                    return mobs.marker(e.mob(), e.id(), count, gravel);
                 }
                 ItemStack item = resolver.resolve(e.source(), e.id());
                 if (item == null) return null;
@@ -128,7 +134,7 @@ public final class LootTable {
                             : rnd.nextInt(e.minAmount(), e.maxAmount() + 1);
                     item.setAmount(Math.min(amount, item.getMaxStackSize()));
                 }
-                return item;
+                return hidden.wrap(item, gravel);
             }
         }
         return null;

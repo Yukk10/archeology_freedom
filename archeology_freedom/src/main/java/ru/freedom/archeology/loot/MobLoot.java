@@ -33,10 +33,7 @@ public final class MobLoot {
     private final Logger log;
     private final Set<String> warned = new HashSet<>();
     private final ItemResolver resolver;
-    private static final ItemResolver.Ref BONE = new ItemResolver.Ref(ItemResolver.Source.VANILLA, "BONE");
-    /** null — режим auto (яйцо призыва). */
-    private ItemResolver.Ref display;
-    private ItemResolver.Ref fallback = BONE;
+    private DisplayItem display;
 
     public MobLoot(Plugin plugin, ItemResolver resolver) {
         this.resolver = resolver;
@@ -45,34 +42,9 @@ public final class MobLoot {
         this.log = plugin.getLogger();
     }
 
-    /**
-     * display: "auto" (яйцо призыва для ванильных мобов, иначе fallback) или предмет
-     * в формате лута — diamond, itemsadder-ns:item, mythicmobs-item.
-     */
-    public void configure(String displaySpec, String fallbackSpec) {
+    public void configure(DisplayItem display) {
         warned.clear();
-        fallback = checked(fallbackSpec, "mob-loot.fallback-item");
-        if (fallback == null) fallback = BONE;
-        if (displaySpec == null || displaySpec.isBlank() || displaySpec.trim().equalsIgnoreCase("auto")) {
-            display = null;
-        } else {
-            display = checked(displaySpec, "mob-loot.display-item");
-            if (display == null) display = fallback;
-        }
-    }
-
-    /** Ванильные предметы проверяем сразу; ItemsAdder/MythicMobs — при первом использовании (грузятся позже). */
-    private ItemResolver.Ref checked(String spec, String path) {
-        ItemResolver.Ref ref = ItemResolver.parseRef(spec);
-        if (ref == null) return null;
-        if (ref.source() == ItemResolver.Source.VANILLA) {
-            Material m = Material.matchMaterial(ref.id());
-            if (m == null || !m.isItem() || m.isAir()) {
-                log.warning(path + ": неизвестный предмет " + spec + ", используется BONE");
-                return null;
-            }
-        }
-        return ref;
+        this.display = display;
     }
 
     /** Разбор id после "mob:". Возвращает null и пишет предупреждение, если моб неверный. */
@@ -112,15 +84,13 @@ public final class MobLoot {
 
     // ------------------------------------------------------------------ предмет-метка
 
-    public ItemStack marker(Source source, String id, int count) {
+    public ItemStack marker(Source source, String id, int count, boolean gravel) {
         ItemStack item = null;
-        if (display == null && source == Source.VANILLA) {
+        if (display.mode() == DisplayItem.Mode.AUTO && source == Source.VANILLA) {
             Material egg = Material.matchMaterial(id + "_SPAWN_EGG");
             if (egg != null && egg.isItem()) item = new ItemStack(egg);
         }
-        if (item == null) item = resolver.resolve(display != null ? display : fallback);
-        if (item == null) item = new ItemStack(Material.BONE); // ItemsAdder ещё не загрузился / предмета нет
-        item.setAmount(1);
+        if (item == null) item = display.create(resolver, gravel); // при auto для MythicMobs — fallback-item
         ItemMeta meta = item.getItemMeta();
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
         pdc.set(mobKey, PersistentDataType.STRING, source.name() + ":" + id);
