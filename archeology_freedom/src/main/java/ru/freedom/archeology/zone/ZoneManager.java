@@ -140,6 +140,12 @@ public final class ZoneManager {
                 }
                 for (long key : s.getLongList("pending-scan")) zone.pendingScan().add(key);
                 for (long key : s.getLongList("pending-refresh")) zone.pendingRefresh().add(key);
+                for (String line : s.getStringList("broken-amethysts")) {
+                    String[] p = line.split(",", 4); // BlockData сама содержит запятые
+                    if (p.length < 4) continue;
+                    zone.addBrokenAmethyst(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]), p[3]);
+                }
+                for (long key : s.getLongList("pending-amethyst")) zone.pendingAmethyst().add(key);
                 add(zone);
             } catch (Exception e) {
                 plugin.getLogger().log(Level.WARNING, "Не удалось загрузить зону " + name, e);
@@ -180,6 +186,15 @@ public final class ZoneManager {
             yml.set(p + "blocks", list);
             yml.set(p + "pending-scan", new ArrayList<>(zone.pendingScan()));
             yml.set(p + "pending-refresh", new ArrayList<>(zone.pendingRefresh()));
+            List<String> amethysts = new ArrayList<>();
+            for (Map<Long, String> chunk : zone.brokenAmethysts().values()) {
+                for (Map.Entry<Long, String> e : chunk.entrySet()) {
+                    long k = e.getKey();
+                    amethysts.add(Keys.blockX(k) + "," + Keys.blockY(k) + "," + Keys.blockZ(k) + "," + e.getValue());
+                }
+            }
+            if (!amethysts.isEmpty()) yml.set(p + "broken-amethysts", amethysts);
+            if (!zone.pendingAmethyst().isEmpty()) yml.set(p + "pending-amethyst", new ArrayList<>(zone.pendingAmethyst()));
         }
         return yml.saveToString();
     }

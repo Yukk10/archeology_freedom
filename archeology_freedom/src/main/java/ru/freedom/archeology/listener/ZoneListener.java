@@ -67,6 +67,8 @@ public final class ZoneListener implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBreakProtect(BlockBreakEvent event) {
         if (!protection() || event.getPlayer().hasPermission(BYPASS)) return;
+        // Друзы аметиста на аметистовых блоках ломать можно (механика amethyst)
+        if (plugin.amethyst().isBreakable(event.getPlayer(), event.getBlock())) return;
         if (zones.at(event.getBlock()) != null) deny(event, event.getPlayer());
     }
 
