@@ -170,6 +170,25 @@ amethyst:
         - DUST:6:0.3:0:#B88CFF
       sounds: []
 
+# ==========================================================
+#   Потеря предметов при смерти
+# ==========================================================
+# Игрок умер в указанном регионе WorldGuard (или зоне археологии) —
+# теряет часть указанных предметов (например, нафармленных кристаллов).
+# Работает и с keepInventory, и без него. Право archeology.deathloss.bypass — не терять.
+death-loss:
+  enabled: true
+  # Регионы WorldGuard
+  regions:
+    - amethyst
+  # Зоны археологии (/archeology claim) — по желанию
+  zones: []
+  # Предмет:процент — сколько процентов этих предметов пропадает.
+  # Формат предметов как в loots: diamond, itemsadder-ns:item, mythicmobs-item
+  # Дробный остаток считается шансом: 50% от 1 кристалла — потеряет его с шансом 50%.
+  items:
+    - itemsadder-basic:amethyst_gem:50
+
 # Оптимизация (сколько работы делать за 1 тик сервера)
 performance:
   # Сколько блоков восстанавливать за тик
@@ -242,3 +261,5 @@ messages:
   amethyst-check-ok: "<green><white><block></white> в зоне <white><name></white> — ломается с лутом."
   amethyst-check-no: "<red><white><block></white> не подходит: нужна друза из amethyst.blocks на блоке из amethyst.base-blocks внутри зоны."
   amethyst-reloaded: "<green>Конфиг перезагружен. Лута аметистов: <white><loot></white>, восстановление через <white><time></white>."
+  # --- потеря предметов при смерти (<lost> — что потеряно)
+  death-loss: "<red>Вы погибли и потеряли: <white><lost>"

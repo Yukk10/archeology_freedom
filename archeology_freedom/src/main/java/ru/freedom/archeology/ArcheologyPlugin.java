@@ -7,6 +7,7 @@ import ru.freedom.archeology.amethyst.AmethystService;
 import ru.freedom.archeology.command.AmethystCommand;
 import ru.freedom.archeology.command.ArcheologyCommand;
 import ru.freedom.archeology.listener.AmethystListener;
+import ru.freedom.archeology.listener.DeathLossListener;
 import ru.freedom.archeology.hook.ArcheologyExpansion;
 import ru.freedom.archeology.listener.WandListener;
 import ru.freedom.archeology.listener.ZoneListener;
@@ -29,6 +30,7 @@ public final class ArcheologyPlugin extends JavaPlugin {
     private LootTable loot;
     private RegenService regen;
     private AmethystService amethyst;
+    private DeathLossListener deathLoss;
     private WandListener wand;
     /** Хранится как Object: класс PlaceholderAPI загружается, только если PAPI установлен. */
     private Object expansion;
@@ -47,6 +49,7 @@ public final class ArcheologyPlugin extends JavaPlugin {
         zones.load();
         amethyst = new AmethystService(this, zones,
                 new LootTable(resolver, mobs, loot.hidden(), "amethyst.loots", true));
+        deathLoss = new DeathLossListener(this, resolver);
         loadLoot();
 
         regen = new RegenService(this, zones);
@@ -57,6 +60,7 @@ public final class ArcheologyPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new LootRevealListener(loot.mobs(), loot.hidden()), this);
         Bukkit.getPluginManager().registerEvents(new BrushRegionListener(this), this);
         Bukkit.getPluginManager().registerEvents(new AmethystListener(this, amethyst), this);
+        Bukkit.getPluginManager().registerEvents(deathLoss, this);
 
         ArcheologyCommand command = new ArcheologyCommand(this);
         AmethystCommand amethystCommand = new AmethystCommand(this);
@@ -107,6 +111,7 @@ public final class ArcheologyPlugin extends JavaPlugin {
         loot.hidden().configure(DisplayItem.parse(getConfig().getString("item-loot.display-item", "none"),
                 getConfig().getString("item-loot.fallback-item", "block"), "item-loot", DisplayItem.Mode.NONE, getLogger()));
         loot.load(getConfig().getList("loots"), getLogger());
+        deathLoss.configure(getConfig(), getLogger());
         return amethyst.configure(getConfig(), getLogger());
     }
 
