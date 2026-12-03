@@ -64,3 +64,6 @@ permissions:
   archeology.amethyst.break:
     description: Ломать друзы аметиста в зонах археологии (с лутом, в обход привата)
     default: true
+  archeology.deathloss.bypass:
+    description: Не терять предметы при смерти в регионах death-loss
+    default: false
