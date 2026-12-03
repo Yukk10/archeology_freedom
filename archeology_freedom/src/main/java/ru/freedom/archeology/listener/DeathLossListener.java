@@ -31,8 +31,15 @@ import java.util.stream.Collectors;
  */
 public final class DeathLossListener implements Listener {
 
-    /** Строка из death-loss.items: предмет + сколько процентов теряется. */
-    private record Rule(ItemResolver.Ref ref, double percent, String raw) {}
+    /** Строка из death-loss.items: предмет + сколько процентов теряется (от min до max). */
+    private record Rule(ItemResolver.Ref ref, double minPercent, double maxPercent, String raw) {
+
+        /** Процент для этой смерти: фиксированный или случайный из диапазона. */
+        double rollPercent() {
+            return minPercent == maxPercent ? minPercent
+                    : ThreadLocalRandom.current().nextDouble(minPercent, Math.nextUp(maxPercent));
+        }
+    }
 
     private final ArcheologyPlugin plugin;
     private final ItemResolver resolver;
@@ -68,24 +75,38 @@ public final class DeathLossListener implements Listener {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** "itemsadder-basic:amethyst_gem:50" — предмет:процент. */
+    /** "itemsadder-basic:amethyst_gem:50" или диапазон "itemsadder-basic:amethyst_gem:20-30". */
     private static Rule parse(String line, Logger log) {
         String s = line.trim();
         int colon = s.lastIndexOf(':');
         if (colon <= 0 || colon == s.length() - 1) {
-            log.warning("death-loss.items: неверная строка (нужно предмет:процент): " + line);
+            log.warning("death-loss.items: неверная строка (нужно предмет:процент или предмет:мин-макс): " + line);
             return null;
         }
-        double percent;
+        String value = s.substring(colon + 1).trim().replace("%", "").replace(',', '.');
+        double min, max;
         try {
-            percent = Double.parseDouble(s.substring(colon + 1).trim().replace(',', '.').replace("%", ""));
+            int dash = value.indexOf('-', 1);
+            if (dash > 0) {
+                min = Double.parseDouble(value.substring(0, dash).trim());
+                max = Double.parseDouble(value.substring(dash + 1).trim());
+            } else {
+                min = max = Double.parseDouble(value);
+            }
         } catch (NumberFormatException e) {
             log.warning("death-loss.items: неверный процент: " + line);
             return null;
         }
+        if (min > max) {
+            double t = min;
+            min = max;
+            max = t;
+        }
+        min = Math.max(0, Math.min(100, min));
+        max = Math.max(0, Math.min(100, max));
         ItemResolver.Ref ref = ItemResolver.parseRef(s.substring(0, colon));
-        if (ref == null || percent <= 0) return null;
-        return new Rule(ref, Math.min(100, percent), line);
+        if (ref == null || max <= 0) return null;
+        return new Rule(ref, min, max, line);
     }
 
     // ------------------------------------------------------------------ смерть
@@ -121,7 +142,7 @@ public final class DeathLossListener implements Listener {
                     total += it.getAmount();
                 }
             }
-            int toLose = amountToLose(total, rule.percent());
+            int toLose = amountToLose(total, rule.rollPercent());
             if (toLose <= 0) continue;
             Component name = matching.getFirst().effectiveName();
             int left = toLose;

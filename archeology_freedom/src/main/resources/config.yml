@@ -184,6 +184,8 @@ death-loss:
   # Зоны археологии (/archeology claim) — по желанию
   zones: []
   # Предмет:процент — сколько процентов этих предметов пропадает.
+  #   itemsadder-basic:amethyst_gem:50     — ровно 50%
+  #   itemsadder-basic:amethyst_gem:20-30  — случайно от 20% до 30% при каждой смерти
   # Формат предметов как в loots: diamond, itemsadder-ns:item, mythicmobs-item
   # Дробный остаток считается шансом: 50% от 1 кристалла — потеряет его с шансом 50%.
   items:
