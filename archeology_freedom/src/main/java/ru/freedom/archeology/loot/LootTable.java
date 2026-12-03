@@ -10,25 +10,41 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
 
 /**
- * Список лута из config.yml. В подозрительном блоке лежит один предмет:
- * если сумма шансов <= 100 — каждый выпадает со своим шансом, остальное — пустой блок;
+ * Список лута из config.yml (loots или amethyst.loots). За один раз выпадает одна запись:
+ * если сумма шансов <= 100 — каждая выпадает со своим шансом, остальное — пусто;
  * если > 100 — шансы работают как веса.
  */
 public final class LootTable {
 
-    /** {@code mob != null} — вместо предмета спавнится моб. */
-    public record Entry(ItemResolver.Source source, MobLoot.Source mob, String id, double chance, int minAmount, int maxAmount) {}
+    public enum Kind { ITEM, MOB, EXPLOSION }
+
+    /** Записи amethyst.loots, которые вместо предмета вызывают взрыв аметиста. */
+    public static final String EXPLOSION_ID = "amethyst_explosion";
+
+    /** {@code kind == MOB} — спавнится моб, {@code EXPLOSION} — взрыв аметиста. */
+    public record Entry(Kind kind, ItemResolver.Source source, MobLoot.Source mob, String id,
+                        double chance, int minAmount, int maxAmount) {
+
+        public int rollAmount() {
+            return minAmount == maxAmount ? minAmount
+                    : ThreadLocalRandom.current().nextInt(minAmount, maxAmount + 1);
+        }
+    }
 
     private final List<Entry> entries = new ArrayList<>();
     private final ItemResolver resolver;
     private final MobLoot mobs;
     private final HiddenLoot hidden;
+    private final String path;
+    private final boolean allowExplosion;
     private double total;
 
-    public LootTable(ItemResolver resolver, MobLoot mobs, HiddenLoot hidden) {
+    public LootTable(ItemResolver resolver, MobLoot mobs, HiddenLoot hidden, String path, boolean allowExplosion) {
         this.resolver = resolver;
         this.mobs = mobs;
         this.hidden = hidden;
+        this.path = path;
+        this.allowExplosion = allowExplosion;
     }
 
     public HiddenLoot hidden() {
@@ -39,10 +55,13 @@ public final class LootTable {
         return mobs;
     }
 
+    public ItemResolver resolver() {
+        return resolver;
+    }
+
     public void load(List<?> raw, Logger log) {
         entries.clear();
         total = 0;
-        resolver.clear();
         if (raw == null) return;
         for (Object o : raw) {
             if (o instanceof Map<?, ?> map) { // если написали "- diamond: 50"
@@ -57,14 +76,14 @@ public final class LootTable {
         String s = line.trim();
         int colon = s.lastIndexOf(':');
         if (colon <= 0 || colon == s.length() - 1) {
-            log.warning("Неверная строка лута (нужно предмет:шанс): " + line);
+            log.warning(path + ": неверная строка лута (нужно предмет:шанс): " + line);
             return;
         }
         double chance;
         try {
             chance = Double.parseDouble(s.substring(colon + 1).trim().replace(',', '.').replace("%", ""));
         } catch (NumberFormatException e) {
-            log.warning("Неверный шанс в строке лута: " + line);
+            log.warning(path + ": неверный шанс в строке лута: " + line);
             return;
         }
         if (chance <= 0) return;
@@ -84,7 +103,7 @@ public final class LootTable {
                     min = max = Integer.parseInt(amount.trim());
                 }
             } catch (NumberFormatException e) {
-                log.warning("Неверное количество в строке лута: " + line);
+                log.warning(path + ": неверное количество в строке лута: " + line);
                 return;
             }
             min = Math.max(1, min);
@@ -92,51 +111,69 @@ public final class LootTable {
         }
 
         String lower = item.toLowerCase(Locale.ROOT);
+        if (lower.equals(EXPLOSION_ID)) {
+            if (!allowExplosion) {
+                log.warning(path + ": " + EXPLOSION_ID + " работает только в amethyst.loots — строка пропущена: " + line);
+                return;
+            }
+            add(new Entry(Kind.EXPLOSION, null, null, EXPLOSION_ID, chance, 1, 1));
+            return;
+        }
         if (lower.startsWith("mob:")) {
             MobLoot.Parsed mob = mobs.parse(item.substring(4).trim(), line);
             if (mob == null) return;
-            entries.add(new Entry(null, mob.source(), mob.id(), chance, min, max));
-            total += chance;
+            add(new Entry(Kind.MOB, null, mob.source(), mob.id(), chance, min, max));
             return;
         }
         ItemResolver.Ref ref = ItemResolver.parseRef(item);
         if (ref == null) {
-            log.warning("Пустой id предмета в строке лута: " + line);
+            log.warning(path + ": пустой id предмета в строке лута: " + line);
             return;
         }
-        entries.add(new Entry(ref.source(), null, ref.id(), chance, min, max));
-        total += chance;
+        add(new Entry(Kind.ITEM, ref.source(), null, ref.id(), chance, min, max));
+    }
+
+    private void add(Entry e) {
+        entries.add(e);
+        total += e.chance();
     }
 
     public int size() {
         return entries.size();
     }
 
-    /** Случайный предмет (или предмет-метка моба) либо null (пустой блок). */
-    public ItemStack roll(boolean gravel) {
+    /** Случайная запись или null — ничего не выпало. */
+    public Entry pick() {
         if (entries.isEmpty()) return null;
-        ThreadLocalRandom rnd = ThreadLocalRandom.current();
-        double r = rnd.nextDouble() * Math.max(100.0, total);
+        double r = ThreadLocalRandom.current().nextDouble() * Math.max(100.0, total);
         for (Entry e : entries) {
             r -= e.chance();
-            if (r < 0) {
-                if (e.mob() != null) {
-                    int count = e.minAmount() == e.maxAmount()
-                            ? e.minAmount()
-                            : rnd.nextInt(e.minAmount(), e.maxAmount() + 1);
-                    return mobs.marker(e.mob(), e.id(), count, gravel);
-                }
-                ItemStack item = resolver.resolve(e.source(), e.id());
-                if (item == null) return null;
-                if (e.maxAmount() > 1) { // количество указано через *N — иначе оставляем как у предмета
-                    int amount = e.minAmount() == e.maxAmount()
-                            ? e.minAmount()
-                            : rnd.nextInt(e.minAmount(), e.maxAmount() + 1);
-                    item.setAmount(Math.min(amount, item.getMaxStackSize()));
-                }
-                return hidden.wrap(item, gravel);
-            }
+            if (r < 0) return e;
         }
         return null;
+    }
+
+    /** Готовый предмет для записи ITEM (с количеством) или null, если предмет не найден. */
+    public ItemStack createItem(Entry e) {
+        ItemStack item = resolver.resolve(e.source(), e.id());
+        if (item == null) return null;
+        if (e.maxAmount() > 1) { // количество указано через *N — иначе оставляем как у предмета
+            item.setAmount(Math.min(e.rollAmount(), item.getMaxStackSize()));
+        }
+        return item;
+    }
+
+    /** Для подозрительного блока: случайный предмет (или предмет-метка моба) либо null (пустой блок). */
+    public ItemStack roll(boolean gravel) {
+        Entry e = pick();
+        if (e == null) return null;
+        return switch (e.kind()) {
+            case MOB -> mobs.marker(e.mob(), e.id(), e.rollAmount(), gravel);
+            case ITEM -> {
+                ItemStack item = createItem(e);
+                yield item == null ? null : hidden.wrap(item, gravel);
+            }
+            case EXPLOSION -> null;
+        };
     }
 }

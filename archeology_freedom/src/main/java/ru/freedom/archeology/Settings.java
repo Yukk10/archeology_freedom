@@ -101,8 +101,8 @@ public final class Settings {
 
     public void actionBar(Player to, String key, TagResolver... resolvers) {
         String raw = messages.get(key);
-        if (raw != null && raw.isEmpty()) return;
-        to.sendActionBar(MM.deserialize(raw == null ? key : raw, resolvers));
+        if (raw == null || raw.isEmpty()) return; // нет сообщения или пустое = отключено
+        to.sendActionBar(MM.deserialize(raw, resolvers));
     }
 
     // ------------------------------------------------------------------ таймер

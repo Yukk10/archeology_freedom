@@ -18,6 +18,7 @@ permissions:
       archeology.list: true
       archeology.refresh: true
       archeology.bypass: true
+      archeology.amethyst.admin: true
   archeology.wand:
     description: /archeology wand
     default: op
@@ -39,3 +40,27 @@ permissions:
   archeology.bypass:
     description: Ломать/ставить блоки внутри зон археологии
     default: op
+  archeology.amethyst.admin:
+    description: Все команды /amethystarcheology
+    default: op
+    children:
+      archeology.amethyst.refresh: true
+      archeology.amethyst.list: true
+      archeology.amethyst.check: true
+      archeology.amethyst.timer: true
+      archeology.amethyst.break: true
+  archeology.amethyst.refresh:
+    description: /amethystarcheology refresh
+    default: op
+  archeology.amethyst.list:
+    description: /amethystarcheology list
+    default: op
+  archeology.amethyst.check:
+    description: /amethystarcheology check
+    default: op
+  archeology.amethyst.timer:
+    description: /amethystarcheology timer — сколько до восстановления аметистов
+    default: true
+  archeology.amethyst.break:
+    description: Ломать друзы аметиста в зонах археологии (с лутом, в обход привата)
+    default: true

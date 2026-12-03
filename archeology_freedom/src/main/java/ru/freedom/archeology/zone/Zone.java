@@ -22,6 +22,11 @@ public final class Zone {
     /** Чанки, пропустившие обновление, пока были выгружены. */
     private final Set<Long> pendingRefresh = new HashSet<>();
 
+    /** Сломанные аметисты, ждущие восстановления: chunkKey -> (blockKey -> BlockData строкой). */
+    private final Map<Long, Map<Long, String>> brokenAmethysts = new HashMap<>();
+    /** Чанки, пропустившие восстановление аметистов, пока были выгружены. */
+    private final Set<Long> pendingAmethyst = new HashSet<>();
+
     public Zone(String name, String world, int x1, int y1, int z1, int x2, int y2, int z2) {
         this.name = name;
         this.world = world;
@@ -66,6 +71,22 @@ public final class Zone {
         for (Map<Long, Boolean> m : blocks.values()) n += m.size();
         return n;
     }
+
+    // ------------------------------------------------------------------ аметисты
+
+    public void addBrokenAmethyst(int x, int y, int z, String blockData) {
+        brokenAmethysts.computeIfAbsent(Keys.chunk(x >> 4, z >> 4), k -> new HashMap<>())
+                .put(Keys.block(x, y, z), blockData);
+    }
+
+    public int brokenAmethystCount() {
+        int n = 0;
+        for (Map<Long, String> m : brokenAmethysts.values()) n += m.size();
+        return n;
+    }
+
+    public Map<Long, Map<Long, String>> brokenAmethysts() { return brokenAmethysts; }
+    public Set<Long> pendingAmethyst() { return pendingAmethyst; }
 
     public long volume() {
         return (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);

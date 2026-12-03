@@ -118,25 +118,32 @@ public final class MobLoot {
         } catch (IllegalArgumentException e) {
             return true;
         }
-        String id = data.substring(colon + 1);
+        spawn(source, data.substring(colon + 1), count == null ? 1 : count, where);
+        return true;
+    }
+
+    /** Спавнит count мобов рядом с точкой. false — моб не найден / ошибка спавна. */
+    public boolean spawn(Source source, String id, int count, Location where) {
+        if (where.getWorld() == null) return false;
+        String key = source.name() + ":" + id;
         Location loc = safeSpot(where);
-        int n = count == null ? 1 : Math.min(Math.max(1, count), 64);
+        int n = Math.min(Math.max(1, count), 64);
         for (int i = 0; i < n; i++) {
             try {
                 if (source == Source.VANILLA) {
                     EntityType type = vanillaType(id);
                     if (type == null) {
-                        warnOnce(data, "Моб не найден: " + id);
-                        return true;
+                        warnOnce(key, "Моб не найден: " + id);
+                        return false;
                     }
                     loc.getWorld().spawnEntity(loc, type);
                 } else if (!spawnMythic(id, loc)) {
-                    warnOnce(data, "Моб MythicMobs не найден: " + id + " (плагин установлен и моб существует?)");
-                    return true;
+                    warnOnce(key, "Моб MythicMobs не найден: " + id + " (плагин установлен и моб существует?)");
+                    return false;
                 }
             } catch (Throwable t) {
-                warnOnce(data, "Ошибка при спавне моба " + id + ": " + t);
-                return true;
+                warnOnce(key, "Ошибка при спавне моба " + id + ": " + t);
+                return false;
             }
         }
         return true;

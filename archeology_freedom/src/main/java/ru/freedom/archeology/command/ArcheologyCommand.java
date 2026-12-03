@@ -99,6 +99,7 @@ public final class ArcheologyCommand {
         line(sender, mm, "archeology.list", "/archeology list", "список зон");
         line(sender, mm, "archeology.refresh", "/archeology refresh", "обновить все зоны сейчас");
         line(sender, mm, "archeology.reload", "/archeology reload", "перезагрузить конфиг");
+        line(sender, mm, "archeology.amethyst.list", "/amethystarcheology", "аметисты в зонах");
         return Command.SINGLE_SUCCESS;
     }
 
@@ -161,6 +162,8 @@ public final class ArcheologyCommand {
     private int remove(CommandContext<CommandSourceStack> ctx) {
         CommandSender sender = ctx.getSource().getSender();
         String name = StringArgumentType.getString(ctx, "name");
+        Zone existing = plugin.zones().get(name);
+        if (existing != null) plugin.amethyst().restoreLoaded(existing); // вернуть сломанные аметисты
         Zone zone = plugin.zones().remove(name);
         if (zone == null) {
             s().send(sender, "zone-not-found", Placeholder.unparsed("name", name));
@@ -176,6 +179,7 @@ public final class ArcheologyCommand {
         plugin.reloadAll();
         s().send(ctx.getSource().getSender(), "reloaded",
                 Placeholder.unparsed("loot", String.valueOf(plugin.loot().size())),
+                Placeholder.unparsed("amethyst_loot", String.valueOf(plugin.amethyst().lootSize())),
                 Placeholder.unparsed("zones", String.valueOf(plugin.zones().all().size())));
         return Command.SINGLE_SUCCESS;
     }

@@ -9,6 +9,10 @@ import ru.freedom.archeology.ArcheologyPlugin;
  * %archeology_timer_seconds% — «299»
  * %archeology_timer_short%   — «04:59» (или «1:04:59»)
  * %archeology_zones%         — количество зон
+ *
+ * %archeology_arena_timer% (_seconds, _short)    — то же, что timer: обновление зон (арены)
+ * %archeology_amethyst_timer% (_seconds, _short) — до восстановления сломанных аметистов
+ * %archeology_amethyst_broken%                   — сколько аметистов ждут восстановления
  */
 public final class ArcheologyExpansion extends PlaceholderExpansion {
 
@@ -55,15 +59,30 @@ public final class ArcheologyExpansion extends PlaceholderExpansion {
 
     @Override
     public String onRequest(OfflinePlayer player, String params) {
-        long left = plugin.regen().secondsLeft();
-        return switch (params.toLowerCase(java.util.Locale.ROOT)) {
-            case "timer" -> plugin.settings().formatDuration(left);
-            case "timer_seconds" -> String.valueOf(left);
-            case "timer_short" -> left >= 3600
-                    ? String.format("%d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
-                    : String.format("%02d:%02d", left / 60, left % 60);
+        String p = params.toLowerCase(java.util.Locale.ROOT);
+        if (p.startsWith("arena_")) p = p.substring("arena_".length()); // arena_timer = timer
+        return switch (p) {
+            case "timer", "timer_seconds", "timer_short" -> timer(p, plugin.regen().secondsLeft());
+            case "amethyst_timer", "amethyst_timer_seconds", "amethyst_timer_short" ->
+                    timer(p.substring("amethyst_".length()), plugin.amethyst().secondsLeft());
+            case "amethyst_broken" -> String.valueOf(plugin.amethyst().brokenCount());
             case "zones" -> String.valueOf(plugin.zones().all().size());
             default -> null;
         };
+    }
+
+    /** kind: timer / timer_seconds / timer_short */
+    private String timer(String kind, long left) {
+        return switch (kind) {
+            case "timer_seconds" -> String.valueOf(left);
+            case "timer_short" -> formatShort(left);
+            default -> plugin.settings().formatDuration(left);
+        };
+    }
+
+    public static String formatShort(long left) {
+        return left >= 3600
+                ? String.format("%d:%02d:%02d", left / 3600, (left % 3600) / 60, left % 60)
+                : String.format("%02d:%02d", left / 60, left % 60);
     }
 }
